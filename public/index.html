@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Map Address Comparator</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 0; background: #eef2f6; color: #0f172a; }
+    .topbar { background: #0f172a; color: #f8fafc; padding: 18px 24px; border-bottom: 3px solid #6366f1; }
+    .topbar-inner { max-width: 1350px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+    .topbar h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .topbar span { font-size: 12px; background: #1e293b; color: #94a3b8; padding: 4px 10px; border-radius: 999px; border: 1px solid #334155; }
+    .container { max-width: 1350px; margin: 24px auto; padding: 0 20px; }
+    .card { background: #ffffff; padding: 22px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .section-label { display: block; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 8px; }
+    .section-label code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: #4f46e5; font-size: 12px; }
+    textarea { width: 100%; height: 140px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px; resize: vertical; background: #f8fafc; color: #0f172a; transition: border-color 0.2s; }
+    textarea:focus { outline: none; border-color: #6366f1; background: #ffffff; }
+    .file-box { border: 2px dashed #cbd5e1; padding: 28px 20px; border-radius: 8px; text-align: center; background: #f8fafc; height: 140px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+    .file-box p { margin: 0 0 10px 0; font-size: 13px; color: #64748b; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid #f1f5f9; }
+    button { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.15s ease; }
+    .btn-primary { background: #4f46e5; color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: #4338ca; }
+    .btn-primary:disabled { background: #a5b4fc; cursor: not-allowed; }
+    .btn-danger { background: #e11d48; color: #ffffff; }
+    .btn-danger:hover:not(:disabled) { background: #be123c; }
+    .btn-danger:disabled { background: #fda4af; cursor: not-allowed; }
+    .btn-success { background: #0d9488; color: #ffffff; }
+    .btn-success:hover:not(:disabled) { background: #0f766e; }
+    .btn-success:disabled { background: #99f6e4; color: #115e59; cursor: not-allowed; }
+    .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .delay-label { font-size: 13px; color: #475569; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    input[type="number"] { width: 68px; padding: 7px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600; color: #0f172a; }
+    .progress-wrap { margin-top: 16px; display: none; }
+    .progress-bar { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #4f46e5, #0d9488); transition: width 0.3s ease; }
+    .status-text { margin-top: 8px; font-size: 13px; color: #475569; font-weight: 500; }
+    .table-wrap { overflow-x: auto; padding: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #ffffff; }
+    th, td { border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; padding: 12px 14px; text-align: left; vertical-align: top; }
+    th:last-child, td:last-child { border-right: none; }
+    th { background: #0f172a; color: #f8fafc; font-weight: 600; position: sticky; top: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eef2ff; }
+    .coords-cell { font-family: 'JetBrains Mono', monospace; white-space: nowrap; color: #334155; font-size: 12px; }
+    .links { white-space: nowrap; }
+    .links a { display: inline-block; margin: 2px; padding: 3px 8px; text-decoration: none; border-radius: 5px; font-size: 11px; font-weight: 600; }
+    .link-google { background: #e0e7ff; color: #3730a3; }
+    .link-apple { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .link-osm { background: #ccfbf1; color: #115e59; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <h1>Map Address Comparator</h1>
+      <span>Google Maps • Apple Maps • OpenStreetMap</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label class="section-label">1. Manual Input (one coordinate per line: <code>lat, lng</code>)</label>
+          <textarea id="manualInput" placeholder="31.2001, 29.9187&#10;30.0444, 31.2357"></textarea>
+        </div>
+        <div>
+          <label class="section-label">2. Upload Excel / CSV File</label>
+          <div class="file-box">
+            <p>
+              Spreadsheet should contain <b>lat</b> and <b>lng</b> columns (or numeric values in the first two columns)
+            </p>
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" />
+            <div id="fileInfo" style="margin-top:8px; font-size:13px; color:#0d9488; font-weight:600;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="startBtn" class="btn-primary">Start Lookup</button>
+        <button id="stopBtn" class="btn-danger" disabled>Stop</button>
+        <button id="exportBtn" class="btn-success" disabled>Export Excel</button>
+        <button id="clearBtn" class="btn-secondary">Clear Results</button>
+        <label class="delay-label">
+          Delay between requests (sec):
+          <input type="number" id="delayInput" value="2" min="1" max="15" />
+        </label>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="status-text" id="statusText">Starting...</div>
+      </div>
+    </div>
+
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Coordinates</th>
+            <th>Google Maps</th>
+            <th>Apple Maps</th>
+            <th>OpenStreetMap</th>
+            <th>Direct Links</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let uploadedCoords = [];
+    let resultsData = [];
+    let isStopped = false;
+
+    const manualInput = document.getElementById('manualInput');
+    const excelFile = document.getElementById('excelFile');
+    const fileInfo = document.getElementById('fileInfo');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const delayInput = document.getElementById('delayInput');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressFill = document.getElementById('progressFill');
+    const statusText = document.getElementById('statusText');
+    const resultsBody = document.getElementById('resultsBody');
+
+    excelFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const workbook = XLSX.read(evt.target.result, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        uploadedCoords = [];
+        rows.forEach((row) => {
+          const keys = Object.keys(row);
+          const latKey = keys.find((k) => /^(lat|latitude)$/i.test(k.trim()));
+          const lngKey = keys.find((k) => /^(lng|lon|long|longitude)$/i.test(k.trim()));
+
+          let lat, lng;
+          if (latKey && lngKey) {
+            lat = parseFloat(row[latKey]);
+            lng = parseFloat(row[lngKey]);
+          } else {
+            const vals = Object.values(row).map((v) => parseFloat(v)).filter((v) => !isNaN(v));
+            if (vals.length >= 2) { lat = vals[0]; lng = vals[1]; }
+          }
+
+          if (!isNaN(lat) && !isNaN(lng)) {
+            uploadedCoords.push({ lat, lng });
+          }
+        });
+
+        fileInfo.textContent = `Loaded ${uploadedCoords.length} coordinates from file.`;
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function parseManualCoords() {
+      const lines = manualInput.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const list = [];
+      for (const line of lines) {
+        const parts = line.split(/[,\t\s]+/).map((p) => parseFloat(p)).filter((n) => !isNaN(n));
+        if (parts.length >= 2) {
+          list.push({ lat: parts[0], lng: parts[1] });
+        }
+      }
+      return list;
+    }
+
+    function addRowToTable(index, item) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${index}</td>
+        <td class="coords-cell">${item.lat}, ${item.lng}</td>
+        <td>${item.google}</td>
+        <td>${item.apple}</td>
+        <td>${item.osm}</td>
+        <td class="links">
+          <a class="link-google" href="https://www.google.com/maps/place/${item.lat},${item.lng}" target="_blank">Google</a>
+          <a class="link-apple" href="https://maps.apple.com/place?coordinate=${item.lat},${item.lng}" target="_blank">Apple</a>
+          <a class="link-osm" href="https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lng}#map=17/${item.lat}/${item.lng}" target="_blank">OSM</a>
+        </td>
+      `;
+      resultsBody.appendChild(tr);
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    startBtn.addEventListener('click', async () => {
+      const manual = parseManualCoords();
+      const allCoords = [...manual, ...uploadedCoords];
+
+      if (allCoords.length === 0) {
+        alert('Please enter coordinates manually or upload an Excel/CSV file first.');
+        return;
+      }
+
+      isStopped = false;
+      resultsData = [];
+      resultsBody.innerHTML = '';
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      exportBtn.disabled = true;
+      progressWrap.style.display = 'block';
+
+      const delayMs = Math.max(1, parseInt(delayInput.value || '2', 10)) * 1000;
+
+      for (let i = 0; i < allCoords.length; i++) {
+        if (isStopped) {
+          statusText.textContent = `Stopped at point ${i} of ${allCoords.length}.`;
+          break;
+        }
+
+        const { lat, lng } = allCoords[i];
+        statusText.textContent = `Looking up point ${i + 1} of ${allCoords.length} (${lat}, ${lng})...`;
+
+        try {
+          const res = await fetch('/api/lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lat, lng })
+          });
+          const data = await res.json();
+          resultsData.push(data);
+          addRowToTable(i + 1, data);
+        } catch (err) {
+          const fallback = { lat, lng, google: 'Connection Error', apple: 'Connection Error', osm: 'Connection Error' };
+          resultsData.push(fallback);
+          addRowToTable(i + 1, fallback);
+        }
+
+        const percent = Math.round(((i + 1) / allCoords.length) * 100);
+        progressFill.style.width = `${percent}%`;
+
+        if (i < allCoords.length - 1 && !isStopped) {
+          await sleep(delayMs);
+        }
+      }
+
+      if (!isStopped) {
+        statusText.textContent = `Completed successfully (${resultsData.length} points).`;
+      }
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      exportBtn.disabled = resultsData.length === 0;
+    });
+
+    stopBtn.addEventListener('click', () => {
+      isStopped = true;
+      stopBtn.disabled = true;
+    });
+
+    clearBtn.addEventListener('click', () => {
+      resultsData = [];
+      resultsBody.innerHTML = '';
+      progressFill.style.width = '0%';
+      progressWrap.style.display = 'none';
+      exportBtn.disabled = true;
+    });
+
+    exportBtn.addEventListener('click', () => {
+      const sheetData = resultsData.map((r, idx) => ({
+        '#': idx + 1,
+        'Latitude': r.lat,
+        'Longitude': r.lng,
+        'Google Maps': r.google,
+        'Apple Maps': r.apple,
+        'OpenStreetMap': r.osm
+      }));
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Results');
+      XLSX.writeFile(wb, 'maps_comparison_results.xlsx');
+    });
+  </script>
+</body>
+</html>
